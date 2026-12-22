@@ -168,8 +168,10 @@ class Painter{
       s.save();s.globalAlpha=c.dnf?.2:c.finish?.55:1;
       s.fillStyle='#09041566';s.beginPath();s.ellipse(c.x+3,c.y+5,18,11,c.a,0,Math.PI*2);s.fill();
       carSprite(s,p,c.x,c.y,c.a,1.08);
-      s.fillStyle='#100c23';s.fillRect(c.x-13,c.y-37,26,17);
-      s.textAlign='center';s.font='14px Chakra';s.fillStyle=Game.colors[p.color];s.fillText(c.finish?'✓':'P'+c.id,c.x,c.y-24);
+      const labelBelow=c.y<40||r.cars.some(o=>o.id!==c.id&&Math.abs(o.x-c.x)<28&&o.y<c.y&&c.y-o.y<51);
+      const labelY=c.y+(labelBelow?20:-37);
+      s.fillStyle='#100c23';s.fillRect(c.x-13,labelY,26,17);
+      s.textAlign='center';s.font='14px Chakra';s.fillStyle=Game.colors[p.color];s.fillText(c.finish?'✓':'P'+c.id,c.x,labelY+13);
       const gate=t.path[c.gate%Game.N],dist=Math.hypot(c.x-gate.x,c.y-gate.y);
       if(!c.finish&&dist>118){
         s.save();s.translate(c.x,c.y);s.rotate(Math.atan2(gate.y-c.y,gate.x-c.x));

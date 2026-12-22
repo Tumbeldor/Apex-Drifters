@@ -38,7 +38,7 @@ class Network{
     }
     const hostCode=this.hosting?'P'+Protocol.random(7):this.code;
     let peer;
-    try{peer=this.peer=new Peer(this.hosting?peerId(hostCode):undefined,peerOptions())}
+    try{peer=this.peer=new Peer(this.hosting?peerId(hostCode):peerId(Protocol.random(24)),peerOptions())}
     catch{return this.error('WebRTC ist in diesem Browser nicht verfügbar.')}
     peer.on('error',e=>{
       if(!active())return;

@@ -69,7 +69,8 @@ npm start
 1. Im Repository unter **Settings → Pages → Build and deployment → Source** einmal **GitHub Actions** wählen. Bei einem Fork die URLs in dieser README und den Link für lokale HTML-Dateien in `public/app.js` anpassen.
 2. Für den Standardbetrieb ist keine Repository-Variable nötig. Für eine unabhängige Rennleitung unter **Settings → Secrets and variables → Actions → Variables** die Variable `APEX_SERVER` mit der vollständigen WSS-Adresse setzen. Sie wird im ausgelieferten Browsercode sichtbar.
 3. Bei einem Push auf `main` baut und testet `.github/workflows/pages.yml` das Spiel und veröffentlicht die geprüfte Ausgabe auf Pages. Pull Requests werden nur geprüft. Nach einer Variablenänderung unter **Actions → Apex Drifters → Run workflow** den Lauf für `main` manuell anstoßen.
-4. Nach erfolgreichem Deployment die Pages-URL aus dem Job öffnen. Zwei getrennte Browserfenster verwenden und mit einem privaten Code beitreten. Falls noch eine alte Backend-Adresse gespeichert ist, diese über das Zahnrad ändern.
+4. Bei WebRTC führt der Job **Published WebRTC race** nach dem Deployment zusätzlich ein gemischtes Rennen auf der veröffentlichten URL mit dem öffentlichen Signalisierungsdienst aus. Er kann bei einem Ausfall dieses Dienstes fehlschlagen, obwohl Pages bereits erreichbar ist.
+5. Nach erfolgreichem Deployment die Pages-URL aus dem Job öffnen. Zwei getrennte Browserfenster verwenden und mit einem privaten Code beitreten. Falls noch eine alte Backend-Adresse gespeichert ist, diese über das Zahnrad ändern.
 
 Das Deployment verwendet nur die kurzlebigen GitHub-Berechtigungen des Workflows. Zugangsdaten gehören ausschließlich in die Secret-Verwaltung des jeweiligen Dienstes.
 

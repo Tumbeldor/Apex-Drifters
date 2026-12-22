@@ -69,16 +69,17 @@ async function local(browser){
   await click(p,'again');await wait(p,()=>view==='race'&&race.tick===0);
   await p.context().close();console.log('PASS offline HTML · 4 drivers · remapping, keyboard + virtual gamepad, pause, finish, rematch');
 }
-async function online(browser,base,port,mixed=!!port){
+async function online(browser,base,port,mixed=!!port,live=false){
+  const rtc=live||!!port;
   const pages=[],n=mixed?3:4;
   for(let i=0;i<n;i++)pages.push(await tab(browser,{port}));
   const [host,guest]=pages;
   await host.goto(base);
   await click(host,'host');if(mixed)await host.selectOption('#count','1');
   await host.fill('#nickname','Alma');await click(host,'connect');
-  await wait(host,()=>!!lobby);
+  await wait(host,()=>!!lobby,20000);
   const code=await host.innerText('#invite');
-  assert.equal(code[0],port?'P':'S');
+  assert.equal(code[0],rtc?'P':'S');
   for(let i=1;i<n;i++){
     const p=pages[i];await p.goto(base+(i===1?'#'+code:''));
     if(i>1){await click(p,'join');await p.fill('#code',code)}
@@ -113,7 +114,7 @@ async function online(browser,base,port,mixed=!!port){
   assert.ok(standings[0].every(c=>c[1]>0&&c[2][0]===c[1]));
   await Promise.all(pages.map(p=>click(p,'again')));
   await Promise.all(pages.map(p=>wait(p,()=>view==='race'&&pred.latest.serial===2)));
-  console.log('PASS',port?'WebRTC':'WebSocket',mixed?'2+1+1':'1+1+1+1','· private code + link, customization, ready, clock, reconnect, identical finishes, rematch',standings[0].map(c=>c[1]));
+  console.log('PASS',rtc?'WebRTC':'WebSocket',mixed?'2+1+1':'1+1+1+1','· private code + link, customization, ready, clock, reconnect, identical finishes, rematch',standings[0].map(c=>c[1]));
   await Promise.all(pages.map(p=>p.context().close()));
 }
 (async()=>{
@@ -129,6 +130,11 @@ async function online(browser,base,port,mixed=!!port){
     if(!process.env.ONLY||process.env.ONLY==='rtc')await online(browser,base,peer.address().port);
     if(!process.env.ONLY||process.env.ONLY==='mixed')await online(browser,base,null,true);
     if(!process.env.ONLY||process.env.ONLY==='rtc4')await online(browser,base,peer.address().port,false);
+    if(process.env.ONLY==='live'){
+      const site=new URL(process.env.GAME_URL);
+      if(site.protocol!=='https:')throw Error('Use HTTPS for the published game.');
+      await online(browser,site.href,null,true,true);
+    }
     assert.deepEqual(errors,[]);
   }finally{await browser?.close();peer.close();service.stop()}
 })().then(()=>process.exit(0),err=>{console.error(err);process.exit(1)});

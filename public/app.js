@@ -15,7 +15,7 @@ const keyName=k=>({ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→
 const profiles=get('profiles',defaults.map((keys,i)=>({name:'Pilot '+(i+1),color:i,model:i%3,keys,device:-1})));
 let sound=get('sound',true),url=get('server',configured||''),view='',net=null,lobby=null,localN=2,onlineN=1;
 let settings={track:0,mode:0,laps:3},race=null,pred=null,painter=null,start=0,lastHUD=0,lastCall='',pause=0,seq=0;
-let edit=null,rebinding=-1,noticeTimer,linkTimer,ac,motor,motorGain,joining=false;
+let edit=null,rebinding=-1,noticeTimer,ac,motor,motorGain,joining=false;
 const keys=new Set();
 function tone(f=470,d=.065){
   if(!sound)return;
@@ -62,7 +62,7 @@ function change(v){
   if(v!=='race'){engine(null);painter=null}
 }
 function home(){
-  closeModal();net?.stop(true);net=lobby=pred=race=null;clearTimeout(linkTimer);keys.clear();
+  closeModal();net?.stop(true);net=lobby=pred=race=null;keys.clear();
   change('home');toolBar();toast('');
   if(location.hash)try{history.replaceState(null,'',location.pathname+location.search)}catch{}
   const item=(id,k,name)=>`<button class="menuBtn ${id==='local'?'primary':''}" data-action="${id}">${icon(k)}${name}${icon('arrow')}</button>`;
@@ -94,6 +94,12 @@ function entry(join,code=''){
   ${btn('connect',join?'Beitreten':'Private Lobby erstellen','globe',true)}`);
   if(join&&!code)$('#code').focus();
 }
+function deviceConflict(count){
+  const active=profiles.slice(0,count);
+  const controllers=active.filter(p=>p.device>=0).map(p=>p.device);
+  const bindings=active.filter(p=>p.device<0).flatMap(p=>p.keys);
+  return new Set(controllers).size!==controllers.length||new Set(bindings).size!==bindings.length;
+}
 function connect(){
   const code=joining?$('#code').value.trim().split('#').pop().toUpperCase().replace(/[- ]/g,''):'';
   if(joining&&!/^[SP][A-HJ-NP-Z2-9]{7}$/.test(code))return toast('Bitte einen gültigen achtstelligen Code eingeben.');
@@ -113,7 +119,13 @@ function networkEvent(type,msg){
   if(type==='lobby'){
     const old=lobby;lobby=msg;settings=msg.settings;
     if(msg.phase==='lobby'){
-      if(view!=='lobby'||JSON.stringify(old)!==JSON.stringify(msg))garage();
+      // Ping changes must not replace a focused input or an open select.
+      const stable=l=>JSON.stringify(l,(k,v)=>k==='ping'?undefined:v);
+      if(view!=='lobby'||stable(old)!==stable(msg))garage();
+      else for(const p of msg.players){
+        const field=$('#player-status-'+p.id);
+        if(field)field.textContent=status(p,localIndex(p));
+      }
     }else if(msg.phase==='results'&&race&&view==='results')results();
     return;
   }
@@ -143,7 +155,7 @@ function garage(){
   const player=p=>{
     const i=localIndex(p);
     return `<div class="pilot" style="--car:${Game.colors[p.color]}"><canvas class="mini"></canvas>
-      <div class="details"><strong>P${p.id} · ${esc(p.name)}</strong><small>${Game.models[p.model]} · ${esc(status(p,i))}</small></div>
+      <div class="details"><strong>P${p.id} · ${esc(p.name)}</strong><small>${Game.models[p.model]} · <span id="player-status-${p.id}">${esc(status(p,i))}</span></small></div>
       ${i>=0?square('edit-'+i,'edit','Fahrer '+p.id+' bearbeiten','sm'):''}
       ${lobby?`<button class="ready ${p.ready?'yes':''}" data-action="ready-${p.id}" ${i<0?'disabled':''}>${p.ready?'✓ Bereit':i<0?'Wartet':'Bereit?'}</button>`:localN>1&&i===localN-1?square('remove','close','Fahrer entfernen','sm'):''}
       </div>`;
@@ -268,7 +280,9 @@ async function invite(){
   try{await navigator.clipboard.writeText(link);toast('Einladungslink kopiert')}
   catch{modal('Einladungslink',`<input id="link" readonly value="${esc(link)}"><p>Link kopieren oder den Code ${esc(lobby.code)} weitergeben.</p>`);$('#link').select()}
 }
-function changeReady(p,value){net.send({type:'ready',id:p.id,value})}
+function changeReady(p,value){
+  if(value&&deviceConflict(onlineN))return toast('Doppelt belegte Steuerung. Bitte mit dem Stift ändern.');
+  net.send({type:'ready',id:p.id,value})}
 function act(action){
   const [id,n]=action.split('-'),i=Number(n);
   if(id!=='sound')tone();
@@ -306,7 +320,9 @@ function act(action){
     case 'ready':{
       const p=lobby.players.find(p=>p.id===i);changeReady(p,!p.ready);break;
     }
-    case 'start':if(net)net.send({type:'start'});else begin(Game.create(settings,roster()),now()+3000);break;
+    case 'start':
+      if(!net&&deviceConflict(localN))return toast('Doppelt belegte Steuerung. Bitte mit dem Stift ändern.');
+      if(net)net.send({type:'start'});else begin(Game.create(settings,roster()),now()+3000);break;
     case 'pause':pauseMenu();break;
     case 'again':{
       if(!net){begin(Game.create(settings,roster()),now()+3000);break}

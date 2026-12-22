@@ -30,6 +30,8 @@ jobs:
           path: dist
 
   pages:
+    outputs:
+      url: ${{ steps.deploy.outputs.page_url }}
     needs: verify
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
@@ -47,3 +49,26 @@ jobs:
       - uses: actions/configure-pages@v6
       - uses: actions/deploy-pages@v5
         id: deploy
+
+  live:
+    name: Published WebRTC race
+    needs: pages
+    if: vars.APEX_SERVER == ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run test:browser
+        env:
+          ONLY: live
+          GAME_URL: ${{ needs.pages.outputs.url }}
